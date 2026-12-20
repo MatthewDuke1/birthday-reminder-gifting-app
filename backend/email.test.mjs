@@ -92,5 +92,13 @@ const single = buildEmail({ 0: [groups[0][0]] }, TODAY, "");
 ok("single subject names the person", single.subject === "Birthday reminder: Ann Lee");
 ok("single headline reads as a sentence", single.html.includes("Ann Lee has a birthday today"));
 
+// A placeholder birth year flagged hideAge must never print an age: a year
+// after it was entered, ordinalAge alone would call it a "1st" birthday.
+const guess = buildEmail({ 0: [{ friendId: "g", name: "Sam Duke", birthday: "2026-10-27", hideAge: true }] }, "2027-10-27", "");
+ok("hideAge keeps 'turning 1' out of the text", !/turning|1st/.test(guess.body));
+ok("hideAge keeps the age out of the html", !/turning|1st/.test(guess.html));
+const real = buildEmail({ 0: [{ friendId: "r", name: "Mom", birthday: "1954-01-14" }] }, "2027-01-14", "");
+ok("a real birth year still shows the age", real.body.includes("turning 73"));
+
 console.log(fail ? `\n${fail} FAILED` : "\nall passed");
 process.exit(fail ? 1 : 0);
