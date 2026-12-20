@@ -19,7 +19,7 @@ const stripped = src
 
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "bday-card-")), "reminder.test.mjs");
 fs.writeFileSync(tmp, stripped);
-const { buildCard } = await import(pathToFileURL(tmp).href);
+const { buildCard, cardLink } = await import(pathToFileURL(tmp).href);
 
 let fail = 0;
 const ok = (label, cond) => { console.log((cond ? "PASS " : "FAIL ") + label); if (!cond) fail++; };
@@ -64,6 +64,19 @@ ok("name is escaped in html", c.html.includes("&lt;b&gt;Bob&lt;/b&gt;") && !c.ht
 // Both MIME parts must exist -- text-only clients get the fallback.
 c = buildCard(F(), "2026-09-12", "Matt");
 ok("has both parts", c.text.length > 40 && c.html.includes("<table"));
+
+// Interactive card link.
+const URL_ = "https://example.github.io/app/card.html";
+c = buildCard(F(), "2026-09-12", "Matt", URL_);
+ok("text links to the card", c.text.includes(URL_ + "#n=Sarah&a=31&f=Matt"));
+ok("text still ends on the signoff with a link", c.text.endsWith("— Matt"));
+ok("html has the candles button", c.html.includes("Blow out your candles") && c.html.includes('href="' + URL_ + "#n=Sarah&amp;a=31&amp;f=Matt"));
+c = buildCard(F({ hideAge: true }), "2026-09-12", "Matt", URL_);
+ok("hideAge keeps the age out of the link", !c.text.includes("a=31") && !c.html.includes("a=31"));
+c = buildCard(F(), "2026-09-12", "Matt", "javascript:alert(1)");
+ok("a non-http card URL is dropped", !/javascript:/i.test(c.html) && !c.html.includes("Blow out your candles"));
+ok("no URL configured, no button", !buildCard(F(), "2026-09-12", "Matt").html.includes("Blow out your candles"));
+ok("names with spaces and & are encoded", cardLink(URL_, { name: "Tia & Bo", signer: "Matt" }).endsWith("#n=Tia+%26+Bo&f=Matt"));
 
 console.log(fail ? `\n${fail} failing` : "\nall passed");
 process.exit(fail ? 1 : 0);
