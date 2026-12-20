@@ -44,6 +44,9 @@ function config() {
     appUrl: process.env.APP_URL || "",
     // Signs the birthday card. A card from a bare address reads as spam.
     fromName: process.env.FROM_NAME || "",
+    // The interactive card page (card.html on the Pages site). Blank leaves
+    // the button out of the card email.
+    cardUrl: process.env.CARD_URL || "",
   };
 }
 
@@ -343,7 +346,20 @@ function buildHtml(groups, todayStr, appUrl, headline) {
 // Table layout + inline styles because Outlook renders with Word's engine.
 // The cake is an emoji rather than a hosted image so the header survives the
 // images-off default. No tracking pixel, nothing external to load.
-export function buildCard(friend, todayStr, fromName) {
+// The email also links to card.html, where the friend blows out the candles.
+// Name, age and signer ride in the URL fragment, which never reaches a server;
+// a hidden age stays out of the link too.
+export function cardLink(cardUrl, { name, age, signer }) {
+  const base = safeUrl(cardUrl);
+  if (!base) return "";
+  const p = new URLSearchParams();
+  if (name) p.set("n", name);
+  if (age) p.set("a", String(age));
+  if (signer) p.set("f", signer);
+  return `${base.split("#")[0]}#${p}`;
+}
+
+export function buildCard(friend, todayStr, fromName, cardUrl = "") {
   const name = String(friend.name || "").trim();
   const age = friend.hideAge ? null : ordinalAge(friend.birthday, todayStr);
   const greeting = age ? `Happy ${age}${ordinalSuffix(age)} Birthday` : "Happy Birthday";
@@ -354,16 +370,25 @@ export function buildCard(friend, todayStr, fromName) {
 
   const paras = ["Hope today treats you well and somebody else does the dishes."];
   if (age) paras.push(`${age} looks good on you. Have a great one.`);
-  if (signoff) paras.push(signoff);
+  const link = cardLink(cardUrl, { name, age, signer });
 
-  const text = [`${greeting}, ${name}!`, ...paras].join("\n\n");
+  // The signoff stays last in both parts, after the link.
+  const text = [
+    `${greeting}, ${name}!`,
+    ...paras,
+    ...(link ? [`Blow out your candles: ${link}`] : []),
+    ...(signoff ? [signoff] : []),
+  ].join("\n\n");
 
   const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const body = paras.map((p, i) => {
-    const last = i === paras.length - 1;
-    const sign = signoff && last;
-    return `<p style="margin:0 0 ${last ? "0" : "16px"};${sign ? "font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:18px;color:#B4503A;" : ""}">${esc(p)}</p>`;
-  }).join("");
+  const lastIdx = paras.length - 1 + (signoff ? 1 : 0);
+  const para = (p, i, extra = "") =>
+    `<p style="margin:0 0 ${i === lastIdx ? "0" : "16px"};${extra}">${esc(p)}</p>`;
+  // A bulletproof button: the table cell carries the colour, so it still
+  // reads as a button where clients ignore padding on links.
+  const button = link ? `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:6px auto 24px;"><tr><td align="center" bgcolor="#2A1838" style="background-color:#2A1838;border-radius:999px;"><a href="${escHtml(link)}" style="display:inline-block;padding:14px 28px;font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:bold;color:#FFC94D;text-decoration:none;border-radius:999px;">Blow out your candles</a></td></tr></table>` : "";
+  const body = paras.map((p, i) => para(p, i)).join("") + button +
+    (signoff ? para(signoff, lastIdx, "font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:18px;color:#B4503A;") : "");
 
   // Confetti is coloured text glyphs, not images or CSS shapes: glyphs render
   // in Outlook's Word engine and with images off, where both of those vanish.
@@ -500,7 +525,7 @@ export const handler = async () => {
     if (!f.sendCard || !f.email) continue;
     const cardId = markerId(f.friendId, year, "card");
     if (await alreadySent(cfg.table, cardId)) continue;
-    const card = buildCard(f, todayStr, cfg.fromName);
+    const card = buildCard(f, todayStr, cfg.fromName, cfg.cardUrl);
     try {
       await ses.send(new SendEmailCommand({
         Source: cfg.from,
