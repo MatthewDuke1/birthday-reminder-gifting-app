@@ -254,7 +254,7 @@ const C = {
 };
 
 function personRow(f, todayStr) {
-  const age = ordinalAge(f.birthday, todayStr);
+  const age = f.hideAge ? null : ordinalAge(f.birthday, todayStr);
   const name = escHtml(f.name);
   const rel = f.relation ? escHtml(f.relation) : "";
   const date = escHtml(fmtDate(f.birthday));
@@ -437,7 +437,7 @@ function buildEmail(groups, todayStr, appUrl) {
     const when = whenPhrase(offset);
     lines.push(offset === 0 ? "Birthdays today:" : `Birthdays ${when}:`);
     for (const f of list) {
-      const age = ordinalAge(f.birthday, todayStr);
+      const age = f.hideAge ? null : ordinalAge(f.birthday, todayStr);
       const bits = [f.name];
       if (f.relation) bits.push(`(${f.relation})`);
       bits.push("-", fmtDate(f.birthday));

@@ -236,7 +236,7 @@
         </div>
         <div>
           <label class="flabel">Birthday</label>
-          <input type="date" id="inp-birthday" min="1900-01-01" max="2099-12-31" />
+          <input type="date" id="inp-birthday" min="1900-01-01" max="2099-12-31" onchange="if(yearIsGuess(this.value))document.getElementById('inp-hide-age').checked=true" />
           <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--text3);cursor:pointer;">
             <input type="checkbox" id="inp-hide-age" style="margin:0;" />
             Year is a guess &mdash; don't show age
@@ -738,6 +738,10 @@ function addFriendFromForm() {
   activeFilter='All'; switchTab('friends');
 }
 
+function yearIsGuess(birthday) {
+  return Number(String(birthday).slice(0, 4)) >= new Date().getFullYear();
+}
+
 function addFriend(data) {
   const fs=friends();
   if(fs.length >= MAX_FRIENDS){showStatus(`Friend limit reached (${MAX_FRIENDS}).`,'error');return false;}
@@ -751,7 +755,9 @@ function addFriend(data) {
   if(!name || !isValidBirthday(birthday)) {showStatus('Invalid friend record skipped.','warn');return false;}
   if(email && !isValidEmail(email)) {showStatus(`Skipping ${name}: email not valid.`,'warn');return false;}
   if(fs.find(f=>f.name.toLowerCase()===name.toLowerCase())){showStatus(name+' is already in your list.','warn');return false;}
-  const hideAge  = !!data.hideAge;
+  // A birth year of this year or later is a placeholder, not a real year:
+  // left alone, next year's card would say "Happy 1st Birthday".
+  const hideAge  = !!data.hideAge || yearIsGuess(birthday);
   // A card with no address is not a card. Never let the flag survive without one.
   const sendCard = !!data.sendCard && !!email;
   fs.push({name,email,birthday,relation,notes,source,hideAge,sendCard});
