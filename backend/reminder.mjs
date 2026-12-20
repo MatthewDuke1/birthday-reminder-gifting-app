@@ -56,7 +56,10 @@ const OFFSETS = [7, 1, 0];
 const DISPLAY_OFFSETS = [0, 1, 7];
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({ region: REGION }));
-const ses = new SESClient({ region: REGION });
+// SES can live in another region than the table: us-west-2 SES is still in
+// the sandbox, which only delivers to verified addresses, so friends' cards
+// go out through a region with production access.
+const ses = new SESClient({ region: process.env.SES_REGION || REGION });
 
 // "Today" in the household's timezone, as YYYY-MM-DD.
 function localToday(tz) {

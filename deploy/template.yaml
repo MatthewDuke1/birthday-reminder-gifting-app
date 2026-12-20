@@ -11,7 +11,7 @@ Metadata:
       - Label: { default: "Required" }
         Parameters: [SignInEmail, SignInDomainPrefix, AppUrl, AllowedOrigin, FromAddress, SesIdentity, ToAddresses]
       - Label: { default: "Optional" }
-        Parameters: [SecondSignInEmail, FromName, TimeZone, ReminderHour, LogRetentionDays]
+        Parameters: [SecondSignInEmail, FromName, TimeZone, ReminderHour, LogRetentionDays, SesRegion]
     ParameterLabels:
       SignInEmail: { default: "Email of the first person who can sign in" }
       SecondSignInEmail: { default: "Email of a second person who can sign in" }
@@ -100,6 +100,15 @@ Parameters:
       How long to keep Lambda logs. Without this CloudWatch keeps them forever,
       which is both a slow-growing bill and an ever-growing copy of who is in
       your address book.
+
+  SesRegion:
+    Type: String
+    Default: ""
+    Description: >
+      Region the reminder function sends mail through. Leave blank to use this
+      stack's region. Set it when SES here is still in the sandbox, which only
+      delivers to verified addresses: friends' birthday cards will bounce.
+      FromAddress must be verified in that region too.
 
   TimeZone:
     Type: String
@@ -326,6 +335,7 @@ Resources:
           TZ_NAME: !Ref TimeZone
           APP_URL: !Ref AppUrl
           FROM_NAME: !Ref FromName
+          SES_REGION: !Ref SesRegion
       Code:
         ZipFile: |
           export const handler = async () => ({
